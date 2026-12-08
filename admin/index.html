@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="/admin/admin.css?v=6">
+  <link rel="stylesheet" href="/admin/admin.css?v=8">
 </head>
 <body>
 
@@ -37,7 +37,8 @@
     <aside class="sidebar" id="sidebar">
       <div class="brand"><img class="brand-logo" src="/asset/image/logo-icon.png" alt="Chick Buck logo"><span>Chick Buck<small>Website admin</small></span></div>
       <nav class="nav" id="nav">
-        <a href="#seo" data-view="seo" class="active">SEO</a>
+        <a href="#content" data-view="content">Page content</a>
+        <a href="#seo" data-view="seo">SEO</a>
       </nav>
       <div class="sidebar-foot">
         <a class="site-link" href="/" target="_blank" rel="noopener">Open website ↗</a>
@@ -54,8 +55,28 @@
         <span class="live-dot" id="liveDot" title="Connected"></span>
       </header>
 
+      <!-- Page content -->
+      <section class="view" id="view-content" hidden>
+        <div class="editor-bar">
+          <select id="contentPage" aria-label="Page to edit"></select>
+          <div class="segmented" id="deviceButtons" role="group" aria-label="Screen size">
+            <button type="button" data-width="" class="active">Computer</button>
+            <button type="button" data-width="390">Phone</button>
+          </div>
+          <span class="editor-status" id="contentStatus"></span>
+          <button class="btn btn-ghost btn-sm" type="button" id="contentUndo" disabled>Undo changes</button>
+          <button class="btn btn-primary btn-sm" type="button" id="contentSave" disabled>Save and publish</button>
+        </div>
+        <p class="hint">Click any outlined text on the page and type to change it. Changed text turns green.
+          Grey-outlined text is set by the website's own settings and can't be changed here.</p>
+        <div class="editor-frame-wrap" id="editorWrap">
+          <iframe id="editorFrame" title="Page editor"></iframe>
+          <div class="editor-loading" id="editorLoading">Loading page…</div>
+        </div>
+      </section>
+
       <!-- SEO -->
-      <section class="view" id="view-seo">
+      <section class="view" id="view-seo" hidden>
         <p class="hint">Edit how each page appears in Google and when it is shared on WhatsApp or Facebook.
           Saved changes are live on the website in about a minute.</p>
         <div id="seoList" class="seo-list"></div>
@@ -80,6 +101,6 @@
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
-  <script src="/admin/admin.js?v=6"></script>
+  <script src="/admin/admin.js?v=8"></script>
 </body>
 </html>

@@ -119,8 +119,204 @@
     $('#loginScreen').hidden = true;
     $('#app').hidden = false;
     $('#whoAmI').innerHTML = `${esc(state.user.username)}<small>Signed in</small>`;
-    loadSeo();
+    route();
   }
+
+  // ─── Navigation ─────────────────────────────────────────────
+  const VIEWS = { content: { title: 'Page content', open: () => openEditor() }, seo: { title: 'SEO', open: () => loadSeo() } };
+
+  function route() {
+    if (!state.user) return;
+    const requested = location.hash.slice(1);
+    const view = VIEWS[requested] ? requested : 'content';
+    $$('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === view));
+    $$('.view').forEach((section) => { section.hidden = section.id !== `view-${view}`; });
+    $('#viewTitle').textContent = VIEWS[view].title;
+    $('#app').classList.remove('menu-open');
+    VIEWS[view].open();
+  }
+  window.addEventListener('hashchange', route);
+
+  // ─── Page content editor ────────────────────────────────────
+  // The real page is shown in a frame. Each plain-text piece the server
+  // marked (data-cb-edit="N") becomes typeable; changes are sent back as
+  // { id, original, text } so they land in exactly the right place.
+  const PAGES = [
+    ['index.html', 'Home'], ['mainmenu.html', 'Menu'], ['order.html', 'Order online'], ['about.html', 'About'],
+    ['contact.html', 'Contact'], ['privacy.html', 'Privacy policy'], ['terms.html', 'Terms'], ['cookies.html', 'Cookies']
+  ];
+  const editor = { page: null, html: '', texts: {}, edits: new Map(), loading: false, run: 0 };
+  const squash = (text) => String(text || '').replace(/[\s ]+/g, ' ').trim();
+
+  $('#contentPage').innerHTML = PAGES.map(([page, label]) => `<option value="${page}">${esc(label)}</option>`).join('');
+
+  const confirmDiscard = () => !editor.edits.size
+    || window.confirm(`You have ${editor.edits.size} unsaved change${editor.edits.size === 1 ? '' : 's'} on this page. Throw them away?`);
+
+  function renderEditorStatus() {
+    const count = editor.edits.size;
+    $('#contentStatus').textContent = editor.loading ? '' : count ? `${count} change${count === 1 ? '' : 's'} not saved` : 'No changes';
+    $('#contentStatus').classList.toggle('pending', count > 0);
+    $('#contentSave').disabled = !count;
+    $('#contentUndo').disabled = !count;
+  }
+
+  async function openEditor(page = editor.page || PAGES[0][0], { force = false } = {}) {
+    if (editor.page === page && editor.html && !force) return;
+    editor.page = page;
+    editor.loading = true;
+    editor.edits.clear();
+    $('#contentPage').value = page;
+    $('#editorLoading').hidden = false;
+    $('#editorLoading').textContent = 'Loading page…';
+    renderEditorStatus();
+    try {
+      const data = await api('pageEditor', { params: { page } });
+      if (editor.page !== page) return;
+      editor.html = data.html;
+      editor.texts = data.texts;
+      showInFrame();
+    } catch (error) {
+      $('#editorLoading').textContent = error.message;
+      editor.loading = false;
+    }
+  }
+
+  function showInFrame() {
+    editor.edits.clear();
+    editor.loading = true;
+    renderEditorStatus();
+    const frame = $('#editorFrame');
+    const run = ++editor.run;
+    // Start editing as soon as the text is ready; pictures and videos can
+    // keep loading in the background.
+    const waitForText = () => {
+      if (run !== editor.run) return;
+      const doc = frame.contentDocument;
+      // A document already set up is the previous page still showing.
+      if (doc && !doc.cbReady && doc.URL === 'about:srcdoc' && doc.readyState !== 'loading' && doc.querySelector('[data-cb-edit]')) {
+        setUpFrame(doc, run);
+      } else {
+        setTimeout(waitForText, 100);
+      }
+    };
+    frame.srcdoc = editor.html;
+    setTimeout(waitForText, 50);
+  }
+
+  function setUpFrame(doc, run) {
+    if (!doc || doc.cbReady || run !== editor.run) return;
+    doc.cbReady = true;
+    const style = doc.createElement('style');
+    style.textContent = `
+      [data-cb-edit] { outline: 1px dashed rgba(196,0,0,.45) !important; outline-offset: 2px; cursor: text !important; }
+      [data-cb-edit]:hover, [data-cb-edit]:focus { outline: 2px solid #c40000 !important; }
+      [data-cb-edit].cb-changed { outline: 2px solid #12805c !important; background: rgba(18,128,92,.12) !important; }
+      [data-cb-edit].cb-locked { outline: 1px dashed rgba(120,120,120,.6) !important; cursor: not-allowed !important; }
+      .cookie-consent-banner { display: none !important; }`;
+    doc.head.append(style);
+
+    // Text the site's scripts write (the seasonal banner is filled from
+    // seasonal-settings.js on every visit) would undo an edit, so lock it.
+    const lockIfChangedByScript = () => {
+      doc.querySelectorAll('[data-cb-edit]').forEach((el) => {
+        if (editor.edits.has(el.dataset.cbEdit) || el.classList.contains('cb-locked')) return;
+        if (el.closest('[data-seasonal-slide]') || squash(el.textContent) !== editor.texts[el.dataset.cbEdit]) {
+          el.contentEditable = 'false';
+          el.classList.add('cb-locked');
+          el.title = "This text is set by the website's settings, not here.";
+        }
+      });
+    };
+    doc.querySelectorAll('[data-cb-edit]').forEach((el) => {
+      el.contentEditable = 'plaintext-only';
+      if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
+      el.spellcheck = true;
+    });
+    lockIfChangedByScript();
+    setTimeout(lockIfChangedByScript, 2500);
+
+    // Links, buttons and forms must not take you away from the editor.
+    doc.addEventListener('click', (event) => {
+      if (event.target.closest('a[href], [data-cb-edit]')) event.preventDefault();
+    }, true);
+    doc.addEventListener('submit', (event) => event.preventDefault(), true);
+
+    doc.addEventListener('keydown', (event) => {
+      const el = event.target.closest?.('[data-cb-edit]');
+      if (!el) return;
+      if (event.key === 'Enter') event.preventDefault();
+      if (event.key === ' ' && el.closest('button, a')) {
+        event.preventDefault();
+        doc.execCommand('insertText', false, ' ');
+      }
+    }, true);
+    doc.addEventListener('paste', (event) => {
+      if (!event.target.closest?.('[data-cb-edit]')) return;
+      event.preventDefault();
+      doc.execCommand('insertText', false, squash(event.clipboardData.getData('text/plain')));
+    }, true);
+    doc.addEventListener('input', (event) => {
+      const el = event.target.closest?.('[data-cb-edit]');
+      if (!el) return;
+      const id = el.dataset.cbEdit;
+      const text = squash(el.textContent);
+      if (text === editor.texts[id]) editor.edits.delete(id);
+      else editor.edits.set(id, text);
+      el.classList.toggle('cb-changed', editor.edits.has(id));
+      renderEditorStatus();
+    }, true);
+
+    $('#editorLoading').hidden = true;
+    editor.loading = false;
+    renderEditorStatus();
+  }
+
+  $('#contentPage').addEventListener('change', (event) => {
+    if (!confirmDiscard()) {
+      event.target.value = editor.page;
+      return;
+    }
+    editor.edits.clear();
+    openEditor(event.target.value);
+  });
+  $('#contentUndo').addEventListener('click', () => {
+    if (confirmDiscard()) showInFrame();
+  });
+  $('#deviceButtons').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-width]');
+    if (!button) return;
+    $$('#deviceButtons button').forEach((b) => b.classList.toggle('active', b === button));
+    $('#editorFrame').style.width = button.dataset.width ? `${button.dataset.width}px` : '';
+  });
+
+  $('#contentSave').addEventListener('click', async () => {
+    const edits = [...editor.edits].map(([id, text]) => ({ id: Number(id), original: editor.texts[id], text }));
+    if (edits.some((edit) => !edit.text)) {
+      toast('One of the changed texts is empty. Type something, or undo the change.', 'error');
+      return;
+    }
+    const button = $('#contentSave');
+    button.disabled = true;
+    button.textContent = 'Publishing…';
+    try {
+      const result = await api('saveContent', { params: { page: editor.page }, body: { edits } });
+      toast(result.changed
+        ? `Saved ${edits.length} change${edits.length === 1 ? '' : 's'}. The website updates in about a minute.`
+        : 'Nothing changed: the website already has this text.');
+      editor.edits.clear();
+      await openEditor(editor.page, { force: true });
+    } catch (error) {
+      toast(error.message, 'error');
+      renderEditorStatus();
+    } finally {
+      button.textContent = 'Save and publish';
+    }
+  });
+
+  window.addEventListener('beforeunload', (event) => {
+    if (editor.edits.size) event.preventDefault();
+  });
 
   // ─── SEO ────────────────────────────────────────────────────
   async function siteImages() {

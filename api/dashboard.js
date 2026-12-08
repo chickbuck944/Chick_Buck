@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { SEO_PAGES, applySeo, isImagePath, isSeoPage, readSeo, validateSeoInput } from './_seo.js';
+import { applyTextEdits, markForEditor, validateTextEdits } from './_content.js';
 
 // Website dashboard (SEO only), running as a Vercel function: no separate
 // server or database. Saving writes the page to GitHub, and Vercel then
@@ -146,37 +147,55 @@ const actions = {
   },
 
   async save(request, login) {
-    const page = String(request.query.page || '');
-    if (!isSeoPage(page)) throw fail(404, 'Unknown page');
+    const page = requestedPage(request);
     const { input, error } = validateSeoInput(request.body);
     if (error) throw fail(400, error);
+    return commitPage(page, (html) => applySeo(html, input), `SEO: update ${page} (by ${login.username} via dashboard)`);
+  },
 
-    // Someone else may save at the same moment; read again and retry once.
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const { html, sha } = await readFile(page);
-      const updated = applySeo(html, input);
-      if (updated === html) return { saved: true, changed: false };
-      try {
-        const result = await github(`/contents/${encodeURIComponent(page)}`, {
-          method: 'PUT',
-          body: JSON.stringify({
-            message: `SEO: update ${page} (by ${login.username} via dashboard)`,
-            content: Buffer.from(updated, 'utf8').toString('base64'),
-            sha,
-            branch: BRANCH
-          })
-        });
-        return { saved: true, changed: true, commit: result.commit?.sha?.slice(0, 7) };
-      } catch (err) {
-        if (err.github !== 409 || attempt === 1) throw err;
-      }
-    }
-    return { saved: false };
+  // The page's real HTML with its editable text marked, for the in-page editor.
+  async pageEditor(request) {
+    const page = requestedPage(request);
+    const { html } = await readFile(page);
+    return markForEditor(html);
+  },
+
+  async saveContent(request, login) {
+    const page = requestedPage(request);
+    const { edits, error } = validateTextEdits(request.body);
+    if (error) throw fail(400, error);
+    return commitPage(page, (html) => applyTextEdits(html, edits).html, `Text: update ${page} (by ${login.username} via dashboard)`);
   }
 };
 
+const requestedPage = (request) => {
+  const page = String(request.query.page || '');
+  if (!isSeoPage(page)) throw fail(404, 'Unknown page');
+  return page;
+};
+
+// Reads the page from GitHub, changes it and writes it back. If someone else
+// saved the same page at that moment, it reads again and retries once.
+const commitPage = async (page, change, message) => {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const { html, sha } = await readFile(page);
+    const updated = change(html);
+    if (updated === html) return { saved: true, changed: false };
+    try {
+      const result = await github(`/contents/${encodeURIComponent(page)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ message, content: Buffer.from(updated, 'utf8').toString('base64'), sha, branch: BRANCH })
+      });
+      return { saved: true, changed: true, commit: result.commit?.sha?.slice(0, 7) };
+    } catch (err) {
+      if (err.github !== 409 || attempt === 1) throw err;
+    }
+  }
+  return { saved: false };
+};
+
 const PUBLIC_ACTIONS = new Set(['login']);
-const POST_ACTIONS = new Set(['login', 'save']);
+const POST_ACTIONS = new Set(['login', 'save', 'saveContent']);
 
 export default async function handler(request, response) {
   response.setHeader('Cache-Control', 'no-store');
