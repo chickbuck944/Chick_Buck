@@ -11,6 +11,7 @@ import paymentRoutes from './routes/paymentRoutes.js';
 import deliveryRoutes from './routes/deliveryRoutes.js';
 import ichefRoutes from './routes/ichefRoutes.js';
 import phoneOtpRoutes from './routes/phoneOtpRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -45,9 +46,13 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '100kb' }));
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
-app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, limit: 100 }));
+// The admin dashboard refreshes orders every few seconds, so it has its own,
+// higher limit instead of sharing the customer API limit.
+app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, limit: 100, skip: (request) => request.path.startsWith('/admin/') }));
+app.use('/api/admin', rateLimit({ windowMs: 15 * 60 * 1000, limit: 1500 }));
 
 app.get('/health', (request, response) => response.json({ status: 'ok' }));
+app.use('/api/admin', adminRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/delivery', deliveryRoutes);

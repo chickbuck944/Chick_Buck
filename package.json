@@ -7,8 +7,10 @@
   "scripts": {
     "dev": "node --watch backend/server.js",
     "start": "node backend/server.js",
-    "db:migrate": "node database/migrateDeliveryOrders.mjs && node database/migrateOutletAssignment.mjs && node database/migrateCancellations.mjs",
-    "qr:ground-floor": "node scripts/generateGroundFloorQrs.mjs"
+    "db:migrate": "node database/migrateDeliveryOrders.mjs && node database/migrateOutletAssignment.mjs && node database/migrateCancellations.mjs && node database/migrateAdminDashboard.mjs",
+    "qr:ground-floor": "node scripts/generateGroundFloorQrs.mjs",
+    "admin:create": "node scripts/createAdminUser.mjs",
+    "seo:apply": "node scripts/applySeo.mjs"
   },
   "engines": {
     "node": ">=20"

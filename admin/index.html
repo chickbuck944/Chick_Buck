@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#c40000">
+  <title>Chick Buck Admin</title>
+  <link rel="icon" type="image/png" href="/asset/image/logo-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/admin/admin.css?v=1">
+</head>
+<body>
+
+  <!-- ─── Sign in ─────────────────────────────────────────── -->
+  <main class="login" id="loginScreen" hidden>
+    <form class="login-card" id="loginForm" autocomplete="on">
+      <div class="brand brand-lg"><span class="brand-mark">CB</span><span>Chick Buck<small>Admin</small></span></div>
+      <label>Username
+        <input name="username" autocomplete="username" required maxlength="50" autofocus>
+      </label>
+      <label>Password
+        <input name="password" type="password" autocomplete="current-password" required maxlength="200">
+      </label>
+      <p class="form-error" id="loginError" role="alert"></p>
+      <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+    </form>
+  </main>
+
+  <!-- ─── App ─────────────────────────────────────────────── -->
+  <div class="app" id="app" hidden>
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><span class="brand-mark">CB</span><span>Chick Buck<small>Website admin</small></span></div>
+      <nav class="nav" id="nav">
+        <a href="#live" data-view="live" data-roles="ADMIN STAFF">Live orders <span class="nav-badge" id="liveBadge" hidden></span></a>
+        <a href="#dashboard" data-view="dashboard" data-roles="ADMIN STAFF">Dashboard</a>
+        <a href="#orders" data-view="orders" data-roles="ADMIN STAFF">All orders</a>
+        <a href="#seo" data-view="seo" data-roles="ADMIN SEO">SEO</a>
+        <a href="#staff" data-view="staff" data-roles="ADMIN">Staff logins</a>
+        <a href="#account" data-view="account" data-roles="ADMIN STAFF SEO">My account</a>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="who" id="whoAmI"></div>
+        <button class="btn btn-ghost btn-sm" id="logoutBtn" type="button">Sign out</button>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+
+    <div class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open menu">☰</button>
+        <h1 id="viewTitle">Live orders</h1>
+        <div class="topbar-actions">
+          <span class="live-dot" id="liveDot" title="Updating automatically"></span>
+          <button class="btn btn-ghost btn-sm" id="soundBtn" type="button" data-roles="ADMIN STAFF"></button>
+        </div>
+      </header>
+
+      <!-- Live orders -->
+      <section class="view" id="view-live">
+        <p class="hint">New paid orders appear here automatically. Move each order along as the kitchen works on it.</p>
+        <div class="cancel-strip" id="cancelStrip" hidden></div>
+        <div class="board" id="board"></div>
+      </section>
+
+      <!-- Dashboard -->
+      <section class="view" id="view-dashboard" hidden>
+        <div class="toolbar">
+          <div class="segmented" id="rangeButtons">
+            <button type="button" data-range="today" class="active">Today</button>
+            <button type="button" data-range="yesterday">Yesterday</button>
+            <button type="button" data-range="7d">7 days</button>
+            <button type="button" data-range="30d">30 days</button>
+          </div>
+          <label class="inline">From <input type="date" id="statsFrom"></label>
+          <label class="inline">To <input type="date" id="statsTo"></label>
+          <select id="statsOutlet" class="outlet-select" aria-label="Outlet"></select>
+        </div>
+        <div class="kpis" id="kpis"></div>
+        <div class="grid-2">
+          <div class="card"><h2 id="trendTitle">Orders by hour</h2><div class="bars" id="trendChart"></div></div>
+          <div class="card"><h2>Best sellers</h2><ol class="rank" id="topItems"></ol></div>
+        </div>
+        <div class="card"><h2>Sales by outlet</h2><div id="outletTable"></div></div>
+      </section>
+
+      <!-- All orders -->
+      <section class="view" id="view-orders" hidden>
+        <form class="toolbar" id="orderFilters">
+          <input type="search" name="q" placeholder="Search name, phone, table, order ID" class="grow">
+          <label class="inline">From <input type="date" name="from"></label>
+          <label class="inline">To <input type="date" name="to"></label>
+          <select name="orderType" aria-label="Order type">
+            <option value="">All types</option><option value="DELIVERY">Delivery</option><option value="TABLE">Table (QR)</option>
+          </select>
+          <select name="status" aria-label="Payment status">
+            <option value="">Paid orders</option>
+            <option value="PAID">Paid only</option>
+            <option value="CANCELLATION_REQUESTED">Cancellation requested</option>
+            <option value="REFUND_PENDING">Refund in progress</option>
+            <option value="REFUNDED">Refunded</option>
+            <option value="PENDING">Unpaid (checkout not finished)</option>
+            <option value="FAILED">Payment failed</option>
+          </select>
+          <select name="kitchenStatus" aria-label="Kitchen status">
+            <option value="">Any kitchen status</option>
+          </select>
+          <select name="outletId" class="outlet-select" aria-label="Outlet"></select>
+          <button class="btn btn-ghost btn-sm" type="button" id="exportCsv">Download CSV</button>
+        </form>
+        <div class="card flush">
+          <div class="table-wrap"><table class="table" id="ordersTable"></table></div>
+          <div class="pager" id="pager"></div>
+        </div>
+      </section>
+
+      <!-- SEO -->
+      <section class="view" id="view-seo" hidden>
+        <p class="hint">Edit how each page appears in Google and when shared on WhatsApp or Facebook.
+          Saved changes go live on the next website update.</p>
+        <div id="seoList" class="seo-list"></div>
+      </section>
+
+      <!-- Staff -->
+      <section class="view" id="view-staff" hidden>
+        <div class="grid-2 staff-grid">
+          <div class="card flush"><div class="table-wrap"><table class="table" id="usersTable"></table></div></div>
+          <form class="card form" id="userForm">
+            <h2>Add a login</h2>
+            <label>Full name <input name="displayName" required maxlength="100"></label>
+            <label>Username <input name="username" required pattern="[a-zA-Z0-9._\-]{3,50}" autocomplete="off"
+                title="3–50 letters, numbers, dots, dashes or underscores"></label>
+            <label>Password <input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+            <label>Role
+              <select name="role" id="newUserRole">
+                <option value="STAFF">Staff — orders only</option>
+                <option value="SEO">SEO — page titles and descriptions only</option>
+                <option value="ADMIN">Admin — everything</option>
+              </select>
+            </label>
+            <label id="newUserOutletLabel">Outlet
+              <select name="outletId" class="outlet-select"></select>
+            </label>
+            <p class="form-error" role="alert"></p>
+            <button class="btn btn-primary" type="submit">Create login</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Account -->
+      <section class="view" id="view-account" hidden>
+        <form class="card form narrow" id="passwordForm">
+          <h2>Change your password</h2>
+          <label>Current password <input name="currentPassword" type="password" required autocomplete="current-password"></label>
+          <label>New password <input name="newPassword" type="password" required minlength="8" autocomplete="new-password"></label>
+          <label>Repeat new password <input name="repeatPassword" type="password" required minlength="8" autocomplete="new-password"></label>
+          <p class="form-error" role="alert"></p>
+          <button class="btn btn-primary" type="submit">Change password</button>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <!-- Order details -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="drawer" id="drawer" hidden aria-modal="true" role="dialog" aria-labelledby="drawerTitle">
+    <header class="drawer-head">
+      <h2 id="drawerTitle">Order</h2>
+      <button class="icon-btn" id="drawerClose" type="button" aria-label="Close">✕</button>
+    </header>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="/asset/js/app-config.js"></script>
+  <script src="/admin/admin.js?v=1"></script>
+</body>
+</html>
