@@ -71,8 +71,12 @@ textarea { resize: vertical; }
   background: var(--red); color: var(--yellow); font-weight: 800; letter-spacing: -.02em;
 }
 .brand-logo { width: 40px; height: 40px; flex: none; object-fit: contain; }
-.brand-lg { font-size: 20px; margin-bottom: 8px; }
-.brand-lg .brand-logo { width: 56px; height: 56px; }
+/* logo.png is 2000×2000 with wide white margins; this window shows only the
+   logo and wordmark (about x 425–1575, y 600–1400 of the file). */
+.login-brand { text-align: center; margin-bottom: 6px; }
+.login-logo { width: 240px; height: 167px; margin: 0 auto; overflow: hidden; }
+.login-logo img { display: block; width: 173.9%; max-width: none; margin: -52% 0 0 -36.9%; }
+.login-brand p { margin: 6px 0 0; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 
 /* ─── Login ───────────────────────────────── */
 .login {
