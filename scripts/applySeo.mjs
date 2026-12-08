@@ -10,7 +10,15 @@ try {
   const waiting = (await listSeoPages()).filter((row) => !row.applied_at && isSeoPage(row.page));
   if (!waiting.length) console.log('No SEO changes are waiting.');
   for (const row of waiting) {
-    await applySeoToPage({ page: row.page, title: row.title, description: row.description, ogImage: row.og_image });
+    await applySeoToPage({
+      page: row.page,
+      title: row.title,
+      description: row.description,
+      ogImage: row.og_image,
+      ogImageAlt: row.og_image_alt,
+      ogImageWidth: row.og_image_width,
+      ogImageHeight: row.og_image_height
+    });
     await markSeoApplied(row.page);
     console.log(`Updated ${row.page} (saved by ${row.updated_by || 'unknown'})`);
   }

@@ -22,7 +22,9 @@ const allowedOrigins = (process.env.CORS_ORIGIN || '').split(',').map((origin) =
 app.disable('x-powered-by');
 // Required when deploying behind a reverse proxy so rate-limit clients are
 // identified by their actual IP address. Set it to 1 for a single proxy hop.
+// A number counts the hops, e.g. 2 when Vercel forwards to Railway's proxy.
 if (process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
+else if (/^\d+$/.test(process.env.TRUST_PROXY || '')) app.set('trust proxy', Number(process.env.TRUST_PROXY));
 app.use(helmet({
   // A phone testing over the local Wi-Fi uses HTTP. Helmet's default upgrade
   // directive would turn its CSS/image requests into HTTPS and make them fail.
@@ -53,6 +55,11 @@ app.use('/api/admin', rateLimit({ windowMs: 15 * 60 * 1000, limit: 1500 }));
 
 app.get('/health', (request, response) => response.json({ status: 'ok' }));
 app.use('/api/admin', adminRoutes);
+// Same address as the live site: chickbuck.com/dashboard shows the admin page.
+app.get(['/dashboard', '/dashboard/'], (request, response) => {
+  response.setHeader('Cache-Control', 'no-cache');
+  response.sendFile(path.join(projectRoot, 'admin', 'index.html'));
+});
 app.use('/api/orders', orderRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/delivery', deliveryRoutes);

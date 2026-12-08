@@ -19,6 +19,11 @@
       "source": "/uae",
       "destination": "/UAE/",
       "permanent": false
+    },
+    {
+      "source": "/dashboard/",
+      "destination": "/dashboard",
+      "permanent": false
     }
   ],
   "rewrites": [
@@ -29,6 +34,10 @@
     {
       "source": "/UAE/",
       "destination": "/UAE/index.html"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/admin/index.html"
     }
   ]
 }

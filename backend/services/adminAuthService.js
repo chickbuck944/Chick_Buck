@@ -5,7 +5,7 @@ const scrypt = promisify(crypto.scrypt);
 const KEY_LENGTH = 64;
 const SESSION_HOURS = Number(process.env.ADMIN_SESSION_HOURS || 12);
 
-export const ROLES = Object.freeze(['ADMIN', 'STAFF', 'SEO']);
+export const ROLES = Object.freeze(['ADMIN', 'SEO']);
 
 export const hashPassword = async (password) => {
   const salt = crypto.randomBytes(16);

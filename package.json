@@ -10,7 +10,8 @@
     "db:migrate": "node database/migrateDeliveryOrders.mjs && node database/migrateOutletAssignment.mjs && node database/migrateCancellations.mjs && node database/migrateAdminDashboard.mjs",
     "qr:ground-floor": "node scripts/generateGroundFloorQrs.mjs",
     "admin:create": "node scripts/createAdminUser.mjs",
-    "seo:apply": "node scripts/applySeo.mjs"
+    "seo:apply": "node scripts/applySeo.mjs",
+    "db:migrate:admin": "node database/migrateAdminDashboard.mjs"
   },
   "engines": {
     "node": ">=20"

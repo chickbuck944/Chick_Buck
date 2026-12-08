@@ -19,7 +19,7 @@ try {
   const existing = await findUserForLogin(username);
   const passwordHash = await hashPassword(password);
   if (existing) {
-    await updateUser(existing.id, { passwordHash, role: 'ADMIN', active: true, outletId: null });
+    await updateUser(existing.id, { passwordHash, role: 'ADMIN', active: true });
     console.log(`Updated "${existing.username}": password reset and admin access turned on.`);
   } else {
     await createUser({ username, displayName, passwordHash, role: 'ADMIN' });
