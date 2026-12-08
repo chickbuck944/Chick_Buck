@@ -10,14 +10,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="/admin/admin.css?v=4">
+  <link rel="stylesheet" href="/admin/admin.css?v=5">
 </head>
 <body>
 
   <!-- ─── Sign in ─────────────────────────────────────────── -->
   <main class="login" id="loginScreen" hidden>
     <form class="login-card" id="loginForm" autocomplete="on">
-      <div class="brand brand-lg"><span class="brand-mark">CB</span><span>Chick Buck<small>Website admin</small></span></div>
+      <div class="brand brand-lg"><img class="brand-logo" src="/asset/image/logo-icon.png" alt="Chick Buck logo"><span>Chick Buck<small>Website admin</small></span></div>
       <label>Username
         <input name="username" autocomplete="username" required maxlength="50" autofocus>
       </label>
@@ -32,7 +32,7 @@
   <!-- ─── App ─────────────────────────────────────────────── -->
   <div class="app" id="app" hidden>
     <aside class="sidebar" id="sidebar">
-      <div class="brand"><span class="brand-mark">CB</span><span>Chick Buck<small>Website admin</small></span></div>
+      <div class="brand"><img class="brand-logo" src="/asset/image/logo-icon.png" alt="Chick Buck logo"><span>Chick Buck<small>Website admin</small></span></div>
       <nav class="nav" id="nav">
         <a href="#seo" data-view="seo" class="active">SEO</a>
       </nav>
@@ -77,6 +77,6 @@
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
-  <script src="/admin/admin.js?v=4"></script>
+  <script src="/admin/admin.js?v=5"></script>
 </body>
 </html>

@@ -27,8 +27,10 @@ const logins = () => (process.env.DASHBOARD_LOGINS || '')
   .map((pair) => pair.trim())
   .filter(Boolean)
   .map((pair) => {
+    // Forgive quotes and spaces typed around the whole value or a password.
+    const clean = (text) => text.trim().replace(/^["']+|["']+$/g, '').trim();
     const at = pair.indexOf(':');
-    return { username: pair.slice(0, at).trim(), password: pair.slice(at + 1) };
+    return at < 1 ? {} : { username: clean(pair.slice(0, at)), password: clean(pair.slice(at + 1)) };
   })
   .filter((login) => login.username && login.password);
 
