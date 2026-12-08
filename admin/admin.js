@@ -1,28 +1,24 @@
-/* Chick Buck — website admin dashboard (SEO and team logins).
-   Talks to the backend at /api/admin. No build step needed. */
+/* Chick Buck — website dashboard (SEO).
+   Talks to the Vercel function at /api/dashboard. No build step needed. */
 (() => {
   'use strict';
 
-  const API = `${window.CHICK_BUCK_API_URL || ''}/api/admin`;
-  const TOKEN_KEY = 'cbAdminToken';
+  const API = '/api/dashboard';
+  const TOKEN_KEY = 'cbDashboardToken';
   const SITE_ORIGINS = ['https://chickbuck.com/', 'https://www.chickbuck.com/'];
-  const VIEW_TITLES = { seo: 'SEO', team: 'Team logins', account: 'My account' };
-  const ROLE_LABEL = { ADMIN: 'Admin', SEO: 'SEO', STAFF: 'Staff' };
   const LIMITS = { title: 60, description: 160, alt: 125 };
   const IDEAL = { width: 1200, height: 630 };
 
-  const state = { user: null, view: null, images: null };
+  const state = { user: null, images: null };
 
   // ─── Small helpers ──────────────────────────────────────────
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const dateTimeFmt = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-  const fmtDateTime = (iso) => (iso ? dateTimeFmt.format(new Date(iso)) : '—');
   const fmtBytes = (bytes) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
-  // A website picture is stored as its path (asset/image/x.jpg). A link to
-  // chickbuck.com is turned back into that path so it previews locally too.
+  // A website picture is kept as its path (asset/image/x.jpg). A link to
+  // chickbuck.com is turned back into that path.
   const toImagePath = (value) => {
     if (!value) return '';
     const origin = SITE_ORIGINS.find((o) => value.toLowerCase().startsWith(o));
@@ -44,16 +40,17 @@
     el.className = `toast ${type}`;
     el.textContent = message;
     $('#toasts').append(el);
-    setTimeout(() => el.remove(), 4500);
+    setTimeout(() => el.remove(), 5000);
   }
 
   // ─── API ────────────────────────────────────────────────────
-  async function api(path, { method = 'GET', body } = {}) {
+  async function api(action, { body, params = {} } = {}) {
     const token = readStore(TOKEN_KEY);
+    const query = new URLSearchParams({ action, ...params });
     let response;
     try {
-      response = await fetch(`${API}${path}`, {
-        method,
+      response = await fetch(`${API}?${query}`, {
+        method: body ? 'POST' : 'GET',
         headers: {
           ...(body ? { 'Content-Type': 'application/json' } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -62,17 +59,17 @@
       });
     } catch {
       $('#liveDot')?.classList.add('offline');
-      throw new Error('Cannot reach the server. Check the internet connection.');
+      throw new Error('Cannot connect. Check the internet connection.');
     }
     $('#liveDot')?.classList.remove('offline');
     const data = await response.json().catch(() => ({}));
-    if (response.status === 401 && !path.startsWith('/auth/login')) {
+    if (response.status === 401 && action !== 'login') {
       signOut('Your session ended. Please sign in again.');
       throw new Error(data.error || 'Please sign in again');
     }
     if (!response.ok) {
-      const detail = data.details?.map((d) => d.message).join('. ');
-      throw new Error(detail || data.error || `Request failed (${response.status})`);
+      if (response.status === 404 && !data.error) throw new Error('The dashboard only works on the live website (chickbuck.com/dashboard).');
+      throw new Error(data.error || `Request failed (${response.status})`);
     }
     return data;
   }
@@ -85,10 +82,7 @@
     $('#loginError').textContent = '';
     button.disabled = true;
     try {
-      const data = await api('/auth/login', {
-        method: 'POST',
-        body: { username: form.username.value.trim(), password: form.password.value }
-      });
+      const data = await api('login', { body: { username: form.username.value.trim(), password: form.password.value } });
       writeStore(TOKEN_KEY, data.token);
       form.reset();
       await start();
@@ -108,71 +102,64 @@
     $('#loginError').textContent = message || '';
   }
   $('#logoutBtn').addEventListener('click', () => signOut());
+  $('#menuBtn').addEventListener('click', () => $('#app').classList.add('menu-open'));
+  $('#scrim').addEventListener('click', () => $('#app').classList.remove('menu-open'));
 
   async function start() {
     if (!readStore(TOKEN_KEY)) {
       signOut();
       return;
     }
-    let me;
     try {
-      me = await api('/auth/me');
+      state.user = (await api('me')).user;
     } catch (error) {
       if (readStore(TOKEN_KEY)) signOut(error.message);
       return;
     }
-    state.user = me.user;
     $('#loginScreen').hidden = true;
     $('#app').hidden = false;
-    $('#whoAmI').innerHTML = `${esc(me.user.displayName)}<small>${esc(ROLE_LABEL[me.user.role] || me.user.role)}</small>`;
-    $$('[data-roles]').forEach((el) => { el.hidden = !el.dataset.roles.split(' ').includes(me.user.role); });
-    route();
+    $('#whoAmI').innerHTML = `${esc(state.user.username)}<small>Signed in</small>`;
+    loadSeo();
   }
-
-  // ─── Navigation ─────────────────────────────────────────────
-  function route() {
-    if (!state.user) return;
-    let view = location.hash.slice(1);
-    const link = $(`#nav a[data-view="${view}"]`);
-    if (!link || link.hidden) view = $$('#nav a').find((a) => !a.hidden)?.dataset.view || 'account';
-    state.view = view;
-    $$('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === view));
-    $$('.view').forEach((section) => { section.hidden = section.id !== `view-${view}`; });
-    $('#viewTitle').textContent = VIEW_TITLES[view];
-    $('#app').classList.remove('menu-open');
-    ({ seo: loadSeo, team: loadUsers, account: () => {} })[view]();
-  }
-  window.addEventListener('hashchange', route);
-  $('#menuBtn').addEventListener('click', () => $('#app').classList.add('menu-open'));
-  $('#scrim').addEventListener('click', () => $('#app').classList.remove('menu-open'));
 
   // ─── SEO ────────────────────────────────────────────────────
   async function siteImages() {
-    if (!state.images) state.images = (await api('/seo/images')).images;
+    if (!state.images) state.images = (await api('images')).images;
     return state.images;
   }
 
-  async function loadSeo() {
+  async function loadSeo(openPage) {
     const list = $('#seoList');
+    if (!list.children.length) list.innerHTML = '<div class="card empty">Loading pages…</div>';
     let data;
     try {
-      data = await api('/seo');
+      data = await api('pages');
     } catch (error) {
       list.innerHTML = `<div class="card empty">${esc(error.message)}</div>`;
       return;
     }
     list.innerHTML = data.pages.map(seoCard).join('');
-    $$('.seo-card', list).forEach((card) => setUpSeoCard(card, data.pages.find((p) => p.page === card.dataset.page)));
+    data.pages.forEach((p) => {
+      const card = $(`.seo-card[data-page="${CSS.escape(p.page)}"]`, list);
+      if (card && p.seo) setUpSeoCard(card, p);
+    });
+    if (openPage) {
+      const card = $(`.seo-card[data-page="${CSS.escape(openPage)}"]`, list);
+      if (card) card.open = true;
+    }
   }
 
   function seoCard(p) {
-    const current = p.saved || p.live;
+    if (!p.seo) {
+      return `<div class="card seo-card"><h2>${esc(p.label)}</h2><p class="muted note">Could not load ${esc(p.page)}. Refresh to try again.</p></div>`;
+    }
+    const seo = p.seo;
     const pageName = p.page === 'index.html' ? '' : ` › ${p.page.replace('.html', '')}`;
+    const pageUrl = p.page === 'index.html' ? '/' : `/${p.page}`;
     return `<details class="card seo-card" data-page="${esc(p.page)}">
       <summary>
-        <span class="seo-thumb">${current.ogImage ? `<img alt="" loading="lazy" src="${esc(imageSrc(toImagePath(current.ogImage)))}">` : ''}</span>
+        <span class="seo-thumb">${seo.ogImage ? `<img alt="" loading="lazy" src="${esc(imageSrc(toImagePath(seo.ogImage)))}">` : ''}</span>
         <span class="seo-summary-text"><h2>${esc(p.label)}</h2><span class="muted mono">${esc(p.page)}</span></span>
-        ${p.waitingToGoLive ? '<span class="pill amber">Saved · waiting to go live</span>' : ''}
       </summary>
 
       <div class="previews">
@@ -183,6 +170,7 @@
             <div class="serp-title" data-preview="title"></div>
             <div class="serp-desc" data-preview="description"></div>
           </div>
+          <p class="note"><a href="${esc(pageUrl)}" target="_blank" rel="noopener">Open this page ↗</a></p>
         </div>
         <div>
           <h3>WhatsApp / Facebook share</h3>
@@ -199,9 +187,9 @@
 
       <form class="form seo-form" novalidate>
         <label>Page title <span class="counter" data-count="title"></span>
-          <input name="title" required minlength="10" maxlength="120" value="${esc(current.title)}"></label>
+          <input name="title" maxlength="120" value="${esc(seo.title)}"></label>
         <label>Description (shown under the title in Google) <span class="counter" data-count="description"></span>
-          <textarea name="description" rows="3" required minlength="50" maxlength="300">${esc(current.description)}</textarea></label>
+          <textarea name="description" rows="3" maxlength="300">${esc(seo.description)}</textarea></label>
 
         <fieldset class="image-field">
           <legend>Share image</legend>
@@ -217,15 +205,13 @@
               </div>
             </div>
           </div>
-          <label>Or paste an image link <input name="ogImage" maxlength="500" placeholder="https://…" value="${esc(toImagePath(current.ogImage))}"></label>
+          <label>Or paste an image link <input name="ogImage" maxlength="500" placeholder="https://…" value="${esc(toImagePath(seo.ogImage))}"></label>
           <label>Image description (for Google and screen readers) <span class="counter" data-count="alt"></span>
-            <input name="ogImageAlt" maxlength="200" placeholder="e.g. Chick Buck broasted chicken bucket with fries" value="${esc(current.ogImageAlt)}"></label>
+            <input name="ogImageAlt" maxlength="200" placeholder="e.g. Chick Buck broasted chicken bucket with fries" value="${esc(seo.ogImageAlt)}"></label>
         </fieldset>
 
-        ${p.saved && p.saved.title !== p.live.title ? `<p class="muted note">Live on the website now: “${esc(p.live.title)}”</p>` : ''}
-        ${p.updatedBy ? `<p class="muted note">Last saved by ${esc(p.updatedBy)} · ${esc(fmtDateTime(p.updatedAt))}</p>` : ''}
         <p class="form-error" role="alert"></p>
-        <div class="form-actions"><button class="btn btn-primary" type="submit">Save</button></div>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save and publish</button></div>
       </form>
     </details>`;
   }
@@ -275,7 +261,6 @@
 
       const local = (await siteImages().catch(() => [])).find((i) => i.path === value);
       const type = imageType(value);
-      const tips = [];
       if (!loaded) {
         facts.innerHTML = '<dt>Size</dt><dd>Could not open this image</dd>';
         advice.innerHTML = '<li class="bad">The link does not open as a picture. Check it, or choose a website picture.</li>';
@@ -289,6 +274,7 @@
         <dt>Type</dt><dd>${esc(type || 'Unknown')}</dd>
         ${local ? `<dt>File</dt><dd>${esc(fmtBytes(local.bytes))}</dd>` : ''}
         <dt>Shape</dt><dd>${ratio > 1.7 && ratio < 2.1 ? 'Wide (good for sharing)' : ratio > 1.1 ? 'Landscape' : ratio > 0.9 ? 'Square' : 'Tall'}</dd>`;
+      const tips = [];
       if (loaded.width < 600 || loaded.height < 315) tips.push(['bad', 'Too small: Facebook and WhatsApp may show it as a tiny thumbnail. Use at least 1200 × 630.']);
       else if (loaded.width < IDEAL.width) tips.push(['warn', `Works, but ${IDEAL.width} × ${IDEAL.height} px looks sharper.`]);
       if (ratio < 1.7 || ratio > 2.1) tips.push(['warn', 'Not a wide picture: the edges will be cropped. The best shape is 1200 × 630 px.']);
@@ -323,10 +309,11 @@
       const button = $('button[type=submit]', form);
       error.textContent = '';
       button.disabled = true;
+      button.textContent = 'Publishing…';
       try {
         if (form.ogImage.value.trim() && !image.width) await updateImage();
-        await api(`/seo/${encodeURIComponent(page.page)}`, {
-          method: 'PUT',
+        const result = await api('save', {
+          params: { page: page.page },
           body: {
             title: form.title.value.trim(),
             description: form.description.value.trim(),
@@ -336,13 +323,14 @@
             ogImageHeight: image.height
           }
         });
-        toast('Saved. It will go live with the next website update.');
-        await loadSeo();
-        const reopened = $(`.seo-card[data-page="${CSS.escape(page.page)}"]`);
-        if (reopened) reopened.open = true;
+        toast(result.changed
+          ? `Saved. ${page.label} page will be updated on the website in about a minute.`
+          : 'Nothing changed: the website already has these details.');
+        await loadSeo(page.page);
       } catch (err) {
         error.textContent = err.message;
         button.disabled = false;
+        button.textContent = 'Save and publish';
       }
     });
   }
@@ -393,97 +381,6 @@
   $('#pickerClose').addEventListener('click', closePicker);
   $('#pickerBackdrop').addEventListener('click', closePicker);
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closePicker(); });
-
-  // ─── Team logins ────────────────────────────────────────────
-  async function loadUsers() {
-    const table = $('#usersTable');
-    let data;
-    try {
-      data = await api('/users');
-    } catch (error) {
-      table.innerHTML = `<tbody><tr><td class="empty">${esc(error.message)}</td></tr></tbody>`;
-      return;
-    }
-    table.innerHTML = `<thead><tr><th>Name</th><th>Role</th><th>Last sign-in</th><th></th></tr></thead>
-      <tbody>${data.users.map((u) => `<tr>
-        <td><b>${esc(u.displayName)}</b><br><span class="muted mono">${esc(u.username)}</span></td>
-        <td>${esc(ROLE_LABEL[u.role] || u.role)}${u.active ? '' : '<br><span class="pill">Turned off</span>'}</td>
-        <td class="muted">${esc(u.lastLoginAt ? fmtDateTime(u.lastLoginAt) : 'Never')}</td>
-        <td class="num">
-          <button class="btn btn-ghost btn-sm" data-reset="${esc(u.id)}" data-name="${esc(u.username)}">New password</button>
-          ${u.id === state.user.id ? '' : `<button class="btn btn-ghost btn-sm" data-toggle="${esc(u.id)}" data-active="${u.active}">${u.active ? 'Turn off' : 'Turn on'}</button>`}
-        </td></tr>`).join('')}</tbody>`;
-
-    $$('[data-reset]', table).forEach((button) => button.addEventListener('click', async () => {
-      const password = window.prompt(`New password for ${button.dataset.name} (at least 8 characters):`);
-      if (!password) return;
-      try {
-        await api(`/users/${button.dataset.reset}`, { method: 'PATCH', body: { password } });
-        toast(`Password changed for ${button.dataset.name}. They are signed out everywhere.`);
-      } catch (error) {
-        toast(error.message, 'error');
-      }
-    }));
-    $$('[data-toggle]', table).forEach((button) => button.addEventListener('click', async () => {
-      const active = button.dataset.active !== 'true';
-      try {
-        await api(`/users/${button.dataset.toggle}`, { method: 'PATCH', body: { active } });
-        toast(active ? 'Login turned on' : 'Login turned off and signed out');
-        loadUsers();
-      } catch (error) {
-        toast(error.message, 'error');
-      }
-    }));
-  }
-
-  $('#userForm').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const button = $('button[type=submit]', form);
-    $('.form-error', form).textContent = '';
-    button.disabled = true;
-    try {
-      await api('/users', {
-        method: 'POST',
-        body: {
-          displayName: form.displayName.value.trim(),
-          username: form.username.value.trim(),
-          password: form.password.value,
-          role: form.role.value
-        }
-      });
-      toast(`Login created for ${form.username.value.trim()}`);
-      form.reset();
-      loadUsers();
-    } catch (error) {
-      $('.form-error', form).textContent = error.message;
-    } finally {
-      button.disabled = false;
-    }
-  });
-
-  // ─── My account ─────────────────────────────────────────────
-  $('#passwordForm').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const error = $('.form-error', form);
-    error.textContent = '';
-    if (form.newPassword.value !== form.repeatPassword.value) {
-      error.textContent = 'The new passwords do not match';
-      return;
-    }
-    try {
-      const data = await api('/auth/password', {
-        method: 'POST',
-        body: { currentPassword: form.currentPassword.value, newPassword: form.newPassword.value }
-      });
-      writeStore(TOKEN_KEY, data.token);
-      form.reset();
-      toast('Password changed');
-    } catch (err) {
-      error.textContent = err.message;
-    }
-  });
 
   start();
 })();

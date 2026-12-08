@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="/admin/admin.css?v=3">
+  <link rel="stylesheet" href="/admin/admin.css?v=4">
 </head>
 <body>
 
@@ -34,9 +34,7 @@
     <aside class="sidebar" id="sidebar">
       <div class="brand"><span class="brand-mark">CB</span><span>Chick Buck<small>Website admin</small></span></div>
       <nav class="nav" id="nav">
-        <a href="#seo" data-view="seo" data-roles="ADMIN SEO">SEO</a>
-        <a href="#team" data-view="team" data-roles="ADMIN">Team logins</a>
-        <a href="#account" data-view="account" data-roles="ADMIN SEO">My account</a>
+        <a href="#seo" data-view="seo" class="active">SEO</a>
       </nav>
       <div class="sidebar-foot">
         <a class="site-link" href="/" target="_blank" rel="noopener">Open website ↗</a>
@@ -50,49 +48,16 @@
       <header class="topbar">
         <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open menu">☰</button>
         <h1 id="viewTitle">SEO</h1>
-        <span class="live-dot" id="liveDot" title="Connected to the server"></span>
+        <span class="live-dot" id="liveDot" title="Connected"></span>
       </header>
 
       <!-- SEO -->
-      <section class="view" id="view-seo" hidden>
+      <section class="view" id="view-seo">
         <p class="hint">Edit how each page appears in Google and when it is shared on WhatsApp or Facebook.
-          Saved changes go live with the next website update.</p>
+          Saved changes are live on the website in about a minute.</p>
         <div id="seoList" class="seo-list"></div>
       </section>
 
-      <!-- Team logins -->
-      <section class="view" id="view-team" hidden>
-        <div class="grid-2">
-          <div class="card flush"><div class="table-wrap"><table class="table" id="usersTable"></table></div></div>
-          <form class="card form" id="userForm">
-            <h2>Add a login</h2>
-            <label>Full name <input name="displayName" required maxlength="100"></label>
-            <label>Username <input name="username" required pattern="[a-zA-Z0-9._\-]{3,50}" autocomplete="off"
-                title="3–50 letters, numbers, dots, dashes or underscores"></label>
-            <label>Password <input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
-            <label>Role
-              <select name="role">
-                <option value="SEO">SEO — page titles, descriptions and share images</option>
-                <option value="ADMIN">Admin — everything, including team logins</option>
-              </select>
-            </label>
-            <p class="form-error" role="alert"></p>
-            <button class="btn btn-primary" type="submit">Create login</button>
-          </form>
-        </div>
-      </section>
-
-      <!-- Account -->
-      <section class="view" id="view-account" hidden>
-        <form class="card form narrow" id="passwordForm">
-          <h2>Change your password</h2>
-          <label>Current password <input name="currentPassword" type="password" required autocomplete="current-password"></label>
-          <label>New password <input name="newPassword" type="password" required minlength="8" autocomplete="new-password"></label>
-          <label>Repeat new password <input name="repeatPassword" type="password" required minlength="8" autocomplete="new-password"></label>
-          <p class="form-error" role="alert"></p>
-          <button class="btn btn-primary" type="submit">Change password</button>
-        </form>
-      </section>
     </div>
   </div>
 
@@ -112,7 +77,6 @@
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
-  <script src="/asset/js/app-config.js"></script>
-  <script src="/admin/admin.js?v=3"></script>
+  <script src="/admin/admin.js?v=4"></script>
 </body>
 </html>
